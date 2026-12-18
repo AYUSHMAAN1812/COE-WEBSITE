@@ -994,7 +994,8 @@ window.TIMETABLES = {
                   "to": "20:30",
                   "seg": "46"
                 }
-              ]
+              ],
+              "emphasiseSeg": true
             },
             {
               "code": "CS3523",
@@ -1082,7 +1083,8 @@ window.TIMETABLES = {
                   "to": "20:30",
                   "seg": "46"
                 }
-              ]
+              ],
+              "emphasiseSeg": true
             },
             {
               "code": "CH5150",

@@ -83,6 +83,9 @@ MS4481_LAB = {
     "credits": 1,
     "slot": "Fri 17:30-20:30",
     "segment": 46,
+    # Runs only in part of the semester, so the timetable shows the
+    # segments in bold.
+    "emphasise_seg": True,
 }
 EXTRA_ROWS = {
     ("CO_Timetable_JanApril2027.xlsx", 4, "MS4480"): [MS4481_LAB],
@@ -216,7 +219,7 @@ def read_semester(ws, source):
         target.append(course)
         for extra in EXTRA_ROWS.get((source, sem["number"], course["code"]), []):
             seg = segment_of(extra.get("segment"))
-            target.append({
+            course = {
                 "code": clean(extra.get("course code")),
                 "name": clean(extra.get("name")),
                 "credits": credits_of(extra.get("credits")),
@@ -225,7 +228,10 @@ def read_semester(ws, source):
                 "room": clean(extra.get("classroom")),
                 "instructor": clean(extra.get("instructor")),
                 "place": placements(extra.get("slot"), seg),
-            })
+            }
+            if extra.get("emphasise_seg"):
+                course["emphasiseSeg"] = True
+            target.append(course)
     return sem
 
 

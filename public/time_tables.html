@@ -102,7 +102,10 @@
         ${when ? `<span class="chip-when">${esc(when)}</span>` : ''}
         <span class="chip-code">${esc(c.code)}</span>
         <span class="chip-name">${esc(c.name)}</span>
-        <span class="chip-meta">${[c.room, c.seg ? 'Seg ' + segLabel(c.seg) : ''].filter(Boolean).map(esc).join(', ')}</span>
+        <span class="chip-meta">${[
+          c.room ? esc(c.room) : '',
+          c.seg ? (c.emphasiseSeg ? `<b class="seg-strong">Seg ${segLabel(c.seg)}</b>` : `Seg ${segLabel(c.seg)}`) : '',
+        ].filter(Boolean).join(', ')}</span>
       </div>`;
     }
 
@@ -253,7 +256,7 @@
           <td>${c.code ? `<span class="code">${esc(c.code)}</span>` : '<span class="code code-empty">—</span>'}</td>
           <td>${esc(c.name)}</td>
           <td>${c.slot ? `<span class="code">${esc(c.slot)}</span>` : '<span class="code-empty">—</span>'}</td>
-          <td>${c.seg ? `<span class="code">${segLabel(c.seg)}</span>` : '<span class="code-empty">—</span>'}</td>
+          <td>${c.seg ? `<span class="code${c.emphasiseSeg ? ' seg-strong' : ''}">${segLabel(c.seg)}</span>` : '<span class="code-empty">—</span>'}</td>
           <td>${c.room ? esc(c.room) : '<span class="code-empty">—</span>'}</td>
           <td>${c.instructor ? esc(c.instructor) : '<span class="code-empty">—</span>'}</td>
           <td class="num">${c.partOf ? '<span class="sub" style="margin:0">incl. above</span>' : creditValue(c)}</td>

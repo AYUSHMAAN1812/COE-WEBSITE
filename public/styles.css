@@ -716,6 +716,7 @@ a.code-link:hover { color: var(--accent-600); text-decoration-color: currentColo
 .tt td.an-cell { vertical-align: top; }
 .an-stack { height: 100%; display: flex; flex-direction: column; gap: 4px; }
 .an-stack .chip { flex: 1; height: auto; margin: 0; }
+.seg-strong { font-weight: 700; color: var(--text); }
 .chip-an { background: color-mix(in srgb, var(--chip, var(--accent-500)) 6%, white); }
 .chip-when { font-variant-numeric: tabular-nums; font-size: .62rem; font-weight: 600; letter-spacing: .02em; color: var(--text-muted); }
 
