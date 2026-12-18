@@ -710,7 +710,9 @@ a.code-link:hover { color: var(--accent-600); text-decoration-color: currentColo
 .tt td.narrow .chip-name { font-size: .64rem; letter-spacing: -.02em; }
 .tt td.narrow .chip-meta { font-size: .58rem; }
 .chip-meta { font-variant-numeric: tabular-nums; font-size: .62rem; color: var(--text-muted); margin-top: auto; padding-top: 2px; }
-.chip-an { background: color-mix(in srgb, var(--chip, var(--accent-500)) 6%, white); }
+/* Lab blocks span several rows under a label, so a full-height chip would
+   run past the block's bottom edge; size it to its content instead. */
+.chip-an { height: auto; min-height: 56px; background: color-mix(in srgb, var(--chip, var(--accent-500)) 6%, white); }
 .tt td.an-cell { vertical-align: middle; }
 .an-label { font-variant-numeric: tabular-nums; font-size: .72rem; color: var(--text-faint); text-align: center; margin-bottom: 6px; }
 
