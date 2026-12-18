@@ -54,6 +54,7 @@ window.SEMESTERS = [
     ['CO2020', 'Computer Aided Numerical Methods II', 3, 'DC'],
     ['BT2060', 'Molecular and Cellular Biology', 3, 'DC'],
     ['MS4480', 'AI in Materials Science and Engineering', 3, 'DC'],
+    ['MS4481', 'Materials Data Science and AI Lab', 1, 'DC'],
     ['CS3523', 'Operating Systems II (Theory + Lab)', 3, 'DC'],
     ['CH5150', 'Optimization Techniques I', 2, 'DC'],
   ]},
@@ -69,7 +70,7 @@ window.SEMESTERS = [
     ['', 'Free Electives', 3, 'FE', null, true],
     ['', 'LA/CA Electives', 2, 'LA', null, true],
     ['', 'Parallel, Distributed & HPC Basket', '—', 'DC', 'if not taken in Sem 5', true],
-  ], note: 'Batch 2024 also takes MS4480 (AI in Materials Science and Engineering, 3) and CH5150 (Optimization Techniques I, 2) in this semester. From Batch 2025 onwards these are taken in Semester 4.' },
+  ], note: 'Batch 2024 also takes MS4480 (AI in Materials Science and Engineering, 3), MS4481 (Materials Data Science and AI Lab, 1) and CH5150 (Optimization Techniques I, 2) in this semester. From Batch 2025 onwards these are taken in Semester 4.' },
   { n: 7, term: 'July – November', courses: [
     ['ME3445', 'FEM Lab', 1, 'DC'],
     ['ME3455', 'CFD Lab', 1, 'DC'],

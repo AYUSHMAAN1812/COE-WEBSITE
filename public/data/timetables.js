@@ -980,6 +980,23 @@ window.TIMETABLES = {
               ]
             },
             {
+              "code": "MS4481",
+              "name": "Materials Data Science and AI Lab",
+              "credits": 1,
+              "slot": "Fri 17:30-20:30",
+              "seg": "46",
+              "room": "",
+              "instructor": "",
+              "place": [
+                {
+                  "day": "Fri",
+                  "from": "17:30",
+                  "to": "20:30",
+                  "seg": "46"
+                }
+              ]
+            },
+            {
               "code": "CS3523",
               "name": "Operating Systems II",
               "credits": 3,
@@ -1047,6 +1064,23 @@ window.TIMETABLES = {
                 {
                   "slot": "F",
                   "seg": "16"
+                }
+              ]
+            },
+            {
+              "code": "MS4481",
+              "name": "Materials Data Science and AI Lab",
+              "credits": 1,
+              "slot": "Fri 17:30-20:30",
+              "seg": "46",
+              "room": "",
+              "instructor": "",
+              "place": [
+                {
+                  "day": "Fri",
+                  "from": "17:30",
+                  "to": "20:30",
+                  "seg": "46"
                 }
               ]
             },

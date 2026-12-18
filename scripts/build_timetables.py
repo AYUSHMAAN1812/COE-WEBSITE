@@ -75,6 +75,20 @@ SLOT_OVERRIDES = {
     ("CO_Timetable_JanApril2027.xlsx", "CS3523", "Operating Systems II Lab"): "Wed 16:00-19:00",
 }
 
+# Courses not yet in the spreadsheets, keyed by (spreadsheet, semester number,
+# code of the row they follow). Values use the sheet's column names.
+MS4481_LAB = {
+    "course code": "MS4481",
+    "name": "Materials Data Science and AI Lab",
+    "credits": 1,
+    "slot": "Fri 17:30-20:30",
+    "segment": 46,
+}
+EXTRA_ROWS = {
+    ("CO_Timetable_JanApril2027.xlsx", 4, "MS4480"): [MS4481_LAB],
+    ("CO_Timetable_JanApril2027.xlsx", 6, "MS4480"): [MS4481_LAB],
+}
+
 # Afternoon lab block used by "X (Wed 2.30 - 5.30)" and "AN<n>" slots.
 AN_BLOCK = ("14:30", "17:25")
 
@@ -200,6 +214,18 @@ def read_semester(ws, source):
             course["credits"] = 0
             course["partOf"] = course["code"]
         target.append(course)
+        for extra in EXTRA_ROWS.get((source, sem["number"], course["code"]), []):
+            seg = segment_of(extra.get("segment"))
+            target.append({
+                "code": clean(extra.get("course code")),
+                "name": clean(extra.get("name")),
+                "credits": credits_of(extra.get("credits")),
+                "slot": clean(extra.get("slot")),
+                "seg": seg,
+                "room": clean(extra.get("classroom")),
+                "instructor": clean(extra.get("instructor")),
+                "place": placements(extra.get("slot"), seg),
+            })
     return sem
 
 
