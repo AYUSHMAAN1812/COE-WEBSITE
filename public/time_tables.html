@@ -97,8 +97,9 @@
     const term = () => TT.terms.find(t => t.id === termId);
     const sem = () => term().semesters.find(s => s.id === semId) || term().semesters[0];
 
-    function chip(c, extra = '') {
+    function chip(c, extra = '', when = '') {
       return `<div class="chip ${extra}" style="--chip:${c.color}" title="${esc(c.name)}${c.instructor ? ' — ' + esc(c.instructor) : ''}">
+        ${when ? `<span class="chip-when">${esc(when)}</span>` : ''}
         <span class="chip-code">${esc(c.code)}</span>
         <span class="chip-name">${esc(c.name)}</span>
         <span class="chip-meta">${[c.room, c.seg ? 'Seg ' + segLabel(c.seg) : ''].filter(Boolean).map(esc).join(', ')}</span>
@@ -221,8 +222,7 @@
           if (block === 'covered') return;
           if (block) {
             cells += `<td class="day-start an-cell" colspan="${n(day)}" rowspan="${block.span}">
-              <div class="an-label">Lab · ${block.from}–${block.to}</div>
-              ${block.list.map(c => chip(c, 'chip-an')).join('')}
+              <div class="an-stack">${block.list.map(c => chip(c, 'chip-an', `Lab · ${block.from}–${block.to}`)).join('')}</div>
             </td>`;
             return;
           }

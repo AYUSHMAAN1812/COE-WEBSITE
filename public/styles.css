@@ -712,9 +712,12 @@ a.code-link:hover { color: var(--accent-600); text-decoration-color: currentColo
 .chip-meta { font-variant-numeric: tabular-nums; font-size: .62rem; color: var(--text-muted); margin-top: auto; padding-top: 2px; }
 /* Lab blocks span several rows under a label, so a full-height chip would
    run past the block's bottom edge; size it to its content instead. */
-.chip-an { height: auto; min-height: 56px; background: color-mix(in srgb, var(--chip, var(--accent-500)) 6%, white); }
-.tt td.an-cell { vertical-align: middle; }
-.an-label { font-variant-numeric: tabular-nums; font-size: .72rem; color: var(--text-faint); text-align: center; margin-bottom: 6px; }
+/* A lab block spans whole grid rows; its chips fill it exactly, like slot chips. */
+.tt td.an-cell { vertical-align: top; }
+.an-stack { height: 100%; display: flex; flex-direction: column; gap: 4px; }
+.an-stack .chip { flex: 1; height: auto; margin: 0; }
+.chip-an { background: color-mix(in srgb, var(--chip, var(--accent-500)) 6%, white); }
+.chip-when { font-variant-numeric: tabular-nums; font-size: .62rem; font-weight: 600; letter-spacing: .02em; color: var(--text-muted); }
 
 #course-body td:nth-child(1), #course-body td:nth-child(4), #course-body td:nth-child(5) { white-space: nowrap; }
 
