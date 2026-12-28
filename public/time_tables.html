@@ -28,10 +28,16 @@
       <div class="container">
         <div class="toolbar">
           <div class="tabs" role="tablist" id="sem-tabs" aria-label="Semester"></div>
-          <a id="calendar-btn" class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer" hidden>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
-            Academic Calendar
-         </a>
+          <div class="toolbar-actions">
+            <a id="excel-btn" class="btn btn-primary btn-sm" download hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+              <span id="excel-label">Download Excel</span>
+            </a>
+            <a id="calendar-btn" class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              Academic Calendar
+            </a>
+          </div>
         </div>
 
         <div class="tt-head">
@@ -44,15 +50,19 @@
         <div class="tt-wrap">
           <table class="tt" id="tt"></table>
         </div>
+        <div class="tt-agenda">
+          <div class="tabs day-tabs" role="tablist" id="day-tabs" aria-label="Day"></div>
+          <ol class="agenda-list" id="agenda-list" role="list"></ol>
+        </div>
         <div class="legend-segs">
-          <span>Column headings are the semester segments each column covers (<b>1–2</b>, <b>3–4</b>, <b>5–6</b>); a day is only split where its courses change between segments.</span>
+          <span class="grid-only">Column headings are the semester segments each column covers (<b>1–2</b>, <b>3–4</b>, <b>5–6</b>); a day is only split where its courses change between segments.</span>
           <span>Lab sessions are shown as blocks labelled with their timings. Wednesday 16:00–17:25 is kept for Challenge Lectures.</span>
         </div>
 
         <div id="basket-note"></div>
 
         <h3 class="mt-lg" style="font-size: 1.4rem;">Courses this semester</h3>
-        <div class="table-wrap mt-sm">
+        <div class="table-wrap table-cards mt-sm">
           <table class="table">
             <thead><tr><th>Code</th><th>Course</th><th>Slot</th><th>Segments</th><th>Room</th><th>Instructor</th><th class="num">Credits</th></tr></thead>
             <tbody id="course-body"></tbody>
@@ -242,6 +252,55 @@
       table.innerHTML = html;
     }
 
+    // Phone view: one day at a time, as a list of the classes in each period.
+    const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' };
+    let dayId = TT.days[new Date().getDay() - 1] || TT.days[0];
+
+    function dayEntries(day, slots, blocks) {
+      const entries = [];
+      TT.grid.forEach((row, i) => {
+        if (row.lunch) { entries.push({ lunch: true, row }); return; }
+        const block = blocks[day] && blocks[day][i];
+        if (block === 'covered') return;
+        if (block) {
+          entries.push({ from: block.from, to: block.to, lab: true, list: block.list });
+          return;
+        }
+        const cell = slots[row[day]];
+        if (!cell) return;
+        const seen = new Set();
+        const list = [...cell.s12, ...cell.s34, ...cell.s56].filter(c => {
+          const key = `${c.code}|${c.name}|${c.seg}`;
+          return !seen.has(key) && seen.add(key);
+        });
+        if (list.length) entries.push({ from: row.time, to: row.end, slot: row[day], list });
+      });
+      // Drop a lunch break with no classes on one side of it.
+      const li = entries.findIndex(e => e.lunch);
+      if (li === 0 || li === entries.length - 1) entries.splice(li, 1);
+      return entries;
+    }
+
+    function renderAgenda() {
+      const { slots, blocks } = buildMaps(sem());
+      const counts = Object.fromEntries(TT.days.map(d => [d, dayEntries(d, slots, blocks).filter(e => !e.lunch).length]));
+      document.getElementById('day-tabs').innerHTML = TT.days.map(d =>
+        `<button class="tab" role="tab" type="button" aria-selected="${d === dayId}" data-day="${d}" aria-label="${DAY_NAMES[d]}">${d}<span class="count">${counts[d]}</span></button>`).join('');
+
+      const entries = dayEntries(dayId, slots, blocks);
+      const list = document.getElementById('agenda-list');
+      if (!entries.some(e => !e.lunch)) {
+        list.innerHTML = `<li class="agenda-empty">No classes on ${DAY_NAMES[dayId]}.</li>`;
+        return;
+      }
+      list.innerHTML = entries.map(e => e.lunch
+        ? `<li class="agenda-lunch"><span>${e.row.time}–${e.row.end}</span>Lunch break</li>`
+        : `<li class="agenda-item">
+            <div class="agenda-time"><b>${e.from}</b>${e.to}${e.slot ? `<span class="agenda-slot">Slot ${esc(e.slot)}</span>` : '<span class="agenda-slot">Lab</span>'}</div>
+            <div class="agenda-chips">${e.list.map(c => chip(c, e.lab ? 'chip-an' : '')).join('')}</div>
+          </li>`).join('');
+    }
+
     function creditValue(c) {
       if (c.partOf) return 0;
       if (typeof c.credits === 'number') return c.credits;
@@ -252,14 +311,14 @@
     function renderCourses() {
       const s = sem();
       const rows = s.courses.map(c => `
-        <tr>
-          <td>${c.code ? `<span class="code">${esc(c.code)}</span>` : '<span class="code code-empty">—</span>'}</td>
-          <td>${esc(c.name)}</td>
-          <td>${c.slot ? `<span class="code">${esc(c.slot)}</span>` : '<span class="code-empty">—</span>'}</td>
-          <td>${c.seg ? `<span class="code${c.emphasiseSeg ? ' seg-strong' : ''}">${segLabel(c.seg)}</span>` : '<span class="code-empty">—</span>'}</td>
-          <td>${c.room ? esc(c.room) : '<span class="code-empty">—</span>'}</td>
-          <td>${c.instructor ? esc(c.instructor) : '<span class="code-empty">—</span>'}</td>
-          <td class="num">${c.partOf ? '<span class="sub" style="margin:0">incl. above</span>' : creditValue(c)}</td>
+        <tr${c.code ? '' : ' class="is-placeholder"'}>
+          <td class="c-code">${c.code ? `<span class="code">${esc(c.code)}</span>` : '<span class="code code-empty">—</span>'}</td>
+          <td class="c-name">${esc(c.name)}</td>
+          <td class="c-field" data-label="Slot">${c.slot ? `<span class="code">${esc(c.slot)}</span>` : '<span class="code-empty">—</span>'}</td>
+          <td class="c-field" data-label="Segments">${c.seg ? `<span class="code${c.emphasiseSeg ? ' seg-strong' : ''}">${segLabel(c.seg)}</span>` : '<span class="code-empty">—</span>'}</td>
+          <td class="c-field" data-label="Room">${c.room ? esc(c.room) : '<span class="code-empty">—</span>'}</td>
+          <td class="c-field c-wide" data-label="Instructor">${c.instructor ? esc(c.instructor) : '<span class="code-empty">—</span>'}</td>
+          <td class="num c-credits" data-label="Credits">${c.partOf ? '<span class="sub" style="margin:0">incl. above</span>' : creditValue(c)}</td>
         </tr>`).join('');
       document.getElementById('course-body').innerHTML = rows;
       document.getElementById('course-total').textContent = s.courses.reduce((a, c) => a + creditValue(c), 0);
@@ -283,18 +342,27 @@
 
       document.getElementById('hero-sub').textContent = `${t.label} schedules on the IITH slot grid.`;
       document.getElementById('term-tabs').innerHTML = TT.terms.map(x =>
-        `<button class="tab" role="tab" type="button" aria-selected="${x.id === termId}" data-term="${x.id}">${esc(x.label)}</button>`).join('');
+        `<button class="tab" role="tab" type="button" aria-selected="${x.id === termId}" data-term="${x.id}"><span class="label-long">${esc(x.label)}</span><span class="label-short">${esc(x.short || x.label)}</span></button>`).join('');
       document.getElementById('sem-tabs').innerHTML = t.semesters.map(x =>
         `<button class="tab" role="tab" type="button" aria-selected="${x.id === s.id}" data-sem="${x.id}">Sem ${x.number}<span class="count">Batch ${x.batch}</span></button>`).join('');
 
       document.getElementById('tt-title').textContent = `Semester ${s.number}, Batch ${s.batch}`;
       document.getElementById('tt-meta').textContent = t.label;
 
+      const xl = document.getElementById('excel-btn');
+      xl.hidden = !s.download;
+      if (s.download) {
+        xl.href = s.download;
+        xl.setAttribute('download', s.download.split('/').pop());
+        document.getElementById('excel-label').textContent = `Download Sem ${s.number} (Excel)`;
+      }
+
       const cal = document.getElementById('calendar-btn');
       cal.hidden = !t.calendar;
       if (t.calendar) cal.href = t.calendar;
 
       renderGrid();
+      renderAgenda();
       renderCourses();
 
       const url = new URL(location.href);
@@ -306,6 +374,10 @@
     document.getElementById('term-tabs').addEventListener('click', e => {
       const b = e.target.closest('[data-term]');
       if (b) { termId = b.dataset.term; render(); }
+    });
+    document.getElementById('day-tabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-day]');
+      if (b) { dayId = b.dataset.day; renderAgenda(); }
     });
     document.getElementById('sem-tabs').addEventListener('click', e => {
       const b = e.target.closest('[data-sem]');

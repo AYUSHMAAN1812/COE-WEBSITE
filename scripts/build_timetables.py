@@ -16,9 +16,14 @@ import re
 from pathlib import Path
 
 import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "data" / "timetables.js"
+# Downloadable workbooks, written from the cleaned data (with the fixes and
+# overrides below applied), so they always match what the site shows.
+DOWNLOADS = ROOT / "public" / "assets" / "files" / "timetables"
 
 TERMS = [
     {
@@ -275,6 +280,227 @@ def read_electives(ws):
     return [g for g in groups if g["courses"]]
 
 
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+GRID = [
+    {"time": "09:00", "end": "09:55", "Mon": "A", "Tue": "D", "Wed": "B", "Thu": "C", "Fri": "E"},
+    {"time": "10:00", "end": "10:55", "Mon": "B", "Tue": "E", "Wed": "C", "Thu": "A", "Fri": "F"},
+    {"time": "11:00", "end": "11:55", "Mon": "C", "Tue": "F", "Wed": "A", "Thu": "B", "Fri": "D"},
+    {"time": "12:00", "end": "12:55", "Mon": "D", "Tue": "G", "Wed": "G", "Thu": "E", "Fri": "G"},
+    {"time": "12:55", "end": "14:30", "lunch": True},
+    {"time": "14:30", "end": "15:55", "Mon": "P", "Tue": "R", "Wed": "F", "Thu": "Q", "Fri": "S"},
+    {"time": "16:00", "end": "17:25", "Mon": "Q", "Tue": "S", "Wed": "", "Thu": "P", "Fri": "R"},
+    {"time": "17:30", "end": "19:00", "Mon": "W", "Tue": "Y", "Wed": "", "Thu": "W", "Fri": "Y"},
+    {"time": "19:00", "end": "20:30", "Mon": "X", "Tue": "Z", "Wed": "", "Thu": "X", "Fri": "Z"},
+]
+
+
+# ── Excel export ─────────────────────────────────────────────────────────
+
+def to_min(t):
+    h, m = t.split(":")
+    return int(h) * 60 + int(m)
+
+
+def seg_label(seg):
+    s = str(seg or "16")
+    a, b = (s[0], s[1]) if len(s) == 2 else ("1", "6")
+    return a if a == b else f"{a}–{b}"
+
+
+def credit_cell(c):
+    if c.get("partOf"):
+        return "incl. above"
+    cr = c.get("credits")
+    if isinstance(cr, dict):
+        return f"{cr['value']} ({cr['note']})"
+    return cr if cr is not None else ""
+
+
+def credit_value(c):
+    if c.get("partOf"):
+        return 0
+    cr = c.get("credits")
+    if isinstance(cr, (int, float)):
+        return cr
+    if isinstance(cr, dict):
+        return cr["value"]
+    return 0
+
+
+def grid_cells(sem):
+    """Map (row index, day) to the lines shown in that cell of the week grid."""
+    courses = list(sem["courses"])
+    if sem.get("basket"):
+        courses += [{**c, "optional": True} for c in sem["basket"]["courses"]]
+    cells, blocks = {}, []
+    for c in courses:
+        for p in c.get("place", []):
+            text = f"{c['code']} {c['name']} (Seg {seg_label(p.get('seg'))})"
+            if c.get("room"):
+                text += f", {c['room']}"
+            if c.get("optional"):
+                text += " [basket option]"
+            if "day" in p:
+                rows = [i for i, r in enumerate(GRID) if not r.get("lunch")
+                        and to_min(r["time"]) >= to_min(p["from"]) - 5
+                        and to_min(r["end"]) <= to_min(p["to"]) + 5]
+                blocks.append((p["day"], rows, f"Lab {p['from']}–{p['to']}: {text}"))
+                continue
+            for i, r in enumerate(GRID):
+                for day in DAYS:
+                    if r.get(day) == p["slot"]:
+                        cells.setdefault((i, day), []).append(text)
+    return cells, blocks
+
+
+THIN = Side(style="thin", color="CFD5DE")
+BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+HEAD_FILL = PatternFill("solid", fgColor="0A1628")
+SUB_FILL = PatternFill("solid", fgColor="E9EEF4")
+CHIP_FILL = PatternFill("solid", fgColor="FDE7D9")
+LAB_FILL = PatternFill("solid", fgColor="E6F0F8")
+WRAP = Alignment(wrap_text=True, vertical="top")
+CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+
+def head_row(ws, row, values):
+    for col, v in enumerate(values, 1):
+        cell = ws.cell(row=row, column=col, value=v)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = HEAD_FILL
+        cell.alignment = CENTER
+        cell.border = BOX
+
+
+def write_semester_sheet(wb, term, sem):
+    ws = wb.create_sheet(f"Sem {sem['number']} (Batch {sem['batch']})"[:31])
+    ws.sheet_view.showGridLines = False
+    ws["A1"] = f"Semester {sem['number']}, Batch {sem['batch']}"
+    ws["A1"].font = Font(bold=True, size=14)
+    ws["A2"] = f"Computational Engineering, IIT Hyderabad · {term['label']}"
+    ws["A2"].font = Font(color="5D6B82")
+
+    # Week grid.
+    top = 4
+    head_row(ws, top, ["Time"] + DAYS)
+    cells, blocks = grid_cells(sem)
+    # Labs sharing a day and time (e.g. two labs in different segments) go in
+    # one block; a block is merged over its rows when no slot course is there.
+    grouped = {}
+    for day, rows, text in blocks:
+        if rows:
+            grouped.setdefault((day, tuple(rows)), []).append(text)
+    merged = set()
+    for (day, rows), texts in grouped.items():
+        free = all(not cells.get((i, day)) and (i, day) not in merged for i in rows)
+        if free and len(rows) > 1:
+            col = DAYS.index(day) + 2
+            r0, r1 = top + 1 + rows[0], top + 1 + rows[-1]
+            ws.merge_cells(start_row=r0, start_column=col, end_row=r1, end_column=col)
+            merged.update((i, day) for i in rows[1:])
+            cells[(rows[0], day)] = texts
+            cells[(rows[0], day, "lab")] = True
+        else:
+            for i in rows:
+                if (i, day) in merged:
+                    continue
+                cells.setdefault((i, day), []).extend(texts)
+                cells[(i, day, "lab")] = True
+    for i, r in enumerate(GRID):
+        row = top + 1 + i
+        t = ws.cell(row=row, column=1, value=f"{r['time']}–{r['end']}")
+        t.font = Font(bold=True)
+        t.alignment = CENTER
+        t.fill = SUB_FILL
+        t.border = BOX
+        if r.get("lunch"):
+            ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=1 + len(DAYS))
+            c = ws.cell(row=row, column=2, value="Lunch break")
+            c.alignment = CENTER
+            c.font = Font(italic=True, color="8A96A8")
+            for col in range(2, 2 + len(DAYS)):
+                ws.cell(row=row, column=col).border = BOX
+            ws.row_dimensions[row].height = 20
+            continue
+        lines_max = 1
+        for d, day in enumerate(DAYS):
+            col = d + 2
+            c = ws.cell(row=row, column=col)
+            c.border = BOX
+            if (i, day) in merged:
+                continue
+            lines = cells.get((i, day), [])
+            letter = r.get(day, "")
+            if lines:
+                c.value = "\n".join(lines)
+                c.fill = LAB_FILL if cells.get((i, day, "lab")) else CHIP_FILL
+                c.alignment = WRAP
+                lines_max = max(lines_max, sum(1 + len(x) // 34 for x in lines))
+            elif letter and (i, day) not in merged:
+                c.value = f"Slot {letter}"
+                c.font = Font(color="B6C1D2", size=9)
+                c.alignment = CENTER
+        ws.row_dimensions[row].height = max(32, 15 * lines_max + 4)
+
+    # Course list.
+    row = top + len(GRID) + 3
+    ws.cell(row=row, column=1, value="Courses this semester").font = Font(bold=True, size=12)
+    row += 1
+    cols = ["Code", "Course", "Slot", "Segments", "Room", "Instructor", "Credits"]
+    head_row(ws, row, cols)
+
+    def course_rows(courses):
+        nonlocal row
+        for c in courses:
+            row += 1
+            vals = [c.get("code") or "—", c.get("name"), c.get("slot") or "—",
+                    seg_label(c["seg"]) if c.get("seg") else "—",
+                    c.get("room") or "—", c.get("instructor") or "—", credit_cell(c)]
+            for col, v in enumerate(vals, 1):
+                cell = ws.cell(row=row, column=col, value=v)
+                cell.alignment = WRAP
+                cell.border = BOX
+
+    course_rows(sem["courses"])
+    row += 1
+    ws.cell(row=row, column=1, value="Total credits").font = Font(bold=True)
+    total = ws.cell(row=row, column=7, value=sum(credit_value(c) for c in sem["courses"]))
+    total.font = Font(bold=True)
+    for col in range(1, 8):
+        ws.cell(row=row, column=col).fill = SUB_FILL
+        ws.cell(row=row, column=col).border = BOX
+
+    if sem.get("basket"):
+        b = sem["basket"]
+        row += 2
+        ws.cell(row=row, column=1, value=f"{b['title']}: {b['note']}").font = Font(bold=True)
+        row += 1
+        head_row(ws, row, cols)
+        course_rows(b["courses"])
+
+    widths = [15, 36, 32, 32, 32, 32, 12]
+    for col, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(col)].width = w
+    ws.freeze_panes = ws.cell(row=top + 1, column=2)
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+
+def write_workbook(term, sem, path):
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    write_semester_sheet(wb, term, sem)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+
+
+def download_name(term, sem):
+    """e.g. CO_Timetable_Sem4_Batch2025_JanApr2027.xlsx"""
+    when = re.sub(r"[^A-Za-z0-9]", "", term["short"])
+    return f"CO_Timetable_Sem{sem['number']}_Batch{sem['batch']}_{when}.xlsx"
+
+
 def build():
     terms = []
     for term in TERMS:
@@ -288,23 +514,18 @@ def build():
         semesters.sort(key=lambda s: s["number"])
         out = {k: v for k, v in term.items() if k != "file"}
         out["source"] = term["file"]
+        for sem in semesters:
+            download = DOWNLOADS / download_name(term, sem)
+            write_workbook(term, sem, download)
+            sem["download"] = "./" + download.relative_to(ROOT / "public").as_posix()
+            print(f"Wrote {download.relative_to(ROOT)}")
         out["semesters"] = semesters
         out["electives"] = electives
         terms.append(out)
 
     data = {
-        "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
-        "grid": [
-            {"time": "09:00", "end": "09:55", "Mon": "A", "Tue": "D", "Wed": "B", "Thu": "C", "Fri": "E"},
-            {"time": "10:00", "end": "10:55", "Mon": "B", "Tue": "E", "Wed": "C", "Thu": "A", "Fri": "F"},
-            {"time": "11:00", "end": "11:55", "Mon": "C", "Tue": "F", "Wed": "A", "Thu": "B", "Fri": "D"},
-            {"time": "12:00", "end": "12:55", "Mon": "D", "Tue": "G", "Wed": "G", "Thu": "E", "Fri": "G"},
-            {"time": "12:55", "end": "14:30", "lunch": True},
-            {"time": "14:30", "end": "15:55", "Mon": "P", "Tue": "R", "Wed": "F", "Thu": "Q", "Fri": "S"},
-            {"time": "16:00", "end": "17:25", "Mon": "Q", "Tue": "S", "Wed": "", "Thu": "P", "Fri": "R"},
-            {"time": "17:30", "end": "19:00", "Mon": "W", "Tue": "Y", "Wed": "", "Thu": "W", "Fri": "Y"},
-            {"time": "19:00", "end": "20:30", "Mon": "X", "Tue": "Z", "Wed": "", "Thu": "X", "Fri": "Z"},
-        ],
+        "days": DAYS,
+        "grid": GRID,
         "terms": terms,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

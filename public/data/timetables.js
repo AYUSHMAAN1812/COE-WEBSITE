@@ -258,7 +258,8 @@ window.TIMETABLES = {
               ]
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem1_Batch2026_JulNov2026.xlsx"
         },
         {
           "id": "sem3",
@@ -405,7 +406,8 @@ window.TIMETABLES = {
               ]
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem3_Batch2025_JulNov2026.xlsx"
         },
         {
           "id": "sem5",
@@ -490,7 +492,8 @@ window.TIMETABLES = {
                 "term": "July-Nov 2026"
               }
             ]
-          }
+          },
+          "download": "./assets/files/timetables/CO_Timetable_Sem5_Batch2024_JulNov2026.xlsx"
         },
         {
           "id": "sem7",
@@ -565,7 +568,8 @@ window.TIMETABLES = {
               "placeholder": true
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem7_Batch2023_JulNov2026.xlsx"
         }
       ],
       "electives": [
@@ -882,7 +886,8 @@ window.TIMETABLES = {
               "placeholder": true
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem2_Batch2026_JanApr2027.xlsx"
         },
         {
           "id": "sem4",
@@ -1046,7 +1051,8 @@ window.TIMETABLES = {
               ]
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem4_Batch2025_JanApr2027.xlsx"
         },
         {
           "id": "sem6",
@@ -1135,7 +1141,8 @@ window.TIMETABLES = {
               "placeholder": true
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem6_Batch2024_JanApr2027.xlsx"
         },
         {
           "id": "sem8",
@@ -1201,7 +1208,8 @@ window.TIMETABLES = {
               "placeholder": true
             }
           ],
-          "basket": null
+          "basket": null,
+          "download": "./assets/files/timetables/CO_Timetable_Sem8_Batch2023_JanApr2027.xlsx"
         }
       ],
       "electives": [
